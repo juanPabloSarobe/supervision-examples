@@ -1,0 +1,23 @@
+# Entornos y caches de Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Pesos de modelos (se descargan solos)
+*.pt
+*.ts
+
+# Videos de muestra descargados y salidas de los demos
+*.mp4
+*.avi
+*.mov
+salida/
+**/salida/
+
+# Configuración local de zonas/calibración (depende de cada cámara)
+zona.json
+calibracion.json
+
+# Sistema
+.DS_Store

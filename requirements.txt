@@ -1,0 +1,14 @@
+# Stack base de los demos (Demo 01, 02 y 03)
+#
+# Nota GPU:
+#  - Mac (Apple Silicon): pip instala el PyTorch correcto solo; la aceleración
+#    Metal (MPS) se activa automáticamente si está disponible.
+#  - Windows/Linux con NVIDIA: instalar PyTorch con CUDA ANTES de este archivo,
+#    siguiendo el selector de https://pytorch.org/get-started/locally/
+#    (si no, pip puede dejar la versión solo-CPU).
+supervision[assets]>=0.28.0,<0.30
+ultralytics>=8.3
+opencv-python>=4.9
+
+# Descarga del modelo de EPP (Demo 03) desde Hugging Face
+huggingface_hub>=0.23
