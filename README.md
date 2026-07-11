@@ -137,15 +137,22 @@ cámara (webcam / RTSP / video)
         ├── salida/eventos.jsonl      (contrato JSON, taxonomía POSS016-F1)
         ├── salida/registro.csv       (resumen tabular)
         └── salida/eventos/ev_*.jpg   (snapshot anotado = evidencia)
-   → [futuro] SQLite del sistema incident-free → tablero
+   → comun/incident_free.py  (demo 03 con --incident-free)
+        └── POST /api/bot/persist → dashboard incident-free → tablero
 ```
 
 Cada evento lleva `categoria_poss` (código de la tarjeta, o `null` si es un
-evento operativo neutro como un conteo), `tipo_acto`, `tracker_id`,
-timestamp, y `source: "camera"` — el contrato pensado para que el día que se
-integre con [incident-free_systemic_learning](https://github.com/juanPabloSarobe/incident-free_systemic_learning),
-la cámara sea un observador más que nunca se cansa. Los estados se registran
-como par `ingreso`/`egreso` (el egreso lleva `duracion_seg`).
+evento operativo neutro como un conteo), `tipo_acto`, `tracker_id` y
+timestamp. Los estados se registran como par `ingreso`/`egreso` (el egreso
+lleva `duracion_seg`).
+
+La integración con
+[incident-free_systemic_learning](https://github.com/juanPabloSarobe/incident-free_systemic_learning)
+ya funciona en el demo 03: una falta de casco sostenida (10 s) se envía como
+observación real al dashboard — con folio, categoría 3 (EPP), prioridad roja
+y el snapshot como evidencia — por la misma API que usa el bot de WhatsApp.
+La cámara es, literalmente, un observador más que nunca se cansa. Detalles en
+el [README del demo 03](examples/03_epp/README.md#integración-con-incident-free---incident-free).
 
 ## Roadmap
 

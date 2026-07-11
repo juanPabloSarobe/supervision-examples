@@ -52,6 +52,15 @@ def parsear_args():
     parser.add_argument("--confirmar-frames", type=int, default=15,
                         help="cuadros seguidos sin casco para disparar el "
                              "evento (histéresis, default: 15 ≈ 1.5 s)")
+    parser.add_argument("--incident-free", action="store_true",
+                        help="envía la observación al dashboard incident-free "
+                             "cuando la falta de casco se sostiene")
+    parser.add_argument("--alerta-seg", type=float, default=10.0,
+                        help="segundos sostenidos sin casco para enviar la "
+                             "observación a incident-free (default: 10)")
+    parser.add_argument("--config-camara", default="camara.json",
+                        help="config de la integración (lugar, obra, URL); "
+                             "sin el archivo se usan datos simulados")
     return parser.parse_args()
 
 
@@ -100,11 +109,17 @@ def main():
     cap, info = abrir_fuente(args.source, asset_demo=VideoAssets.PEOPLE_WALKING)
     print(f"Fuente: {info.descripcion} ({info.ancho}x{info.alto} @ {info.fps:.0f} FPS)")
 
+    cliente_if = None
+    if args.incident_free:
+        from comun.incident_free import ClienteIncidentFree
+        cliente_if = ClienteIncidentFree(args.config_camara)
+
     seguir = crear_tracker()
     anot_caja = sv.BoxAnnotator(thickness=2)
     anot_etiqueta = sv.LabelAnnotator(text_scale=0.5)
     registro = RegistroEventos(demo="03_epp")
     sin_casco_frames, con_casco_frames = {}, {}
+    alertas_enviadas = set()  # claves ya reportadas a incident-free
     sink = crear_sink(info) if args.grabar else None
     t_proc = time.time()
     fps_medido = 0.0
@@ -180,6 +195,31 @@ def main():
                 dibujar_banner(frame, "ROJO: persona sin casco", (0, 0, 200))
             else:
                 dibujar_banner(frame, "VERDE: EPP en regla", (0, 140, 0))
+
+            if cliente_if:
+                # estados cerrados: el mismo track puede reincidir y volver
+                # a generar una observación nueva
+                alertas_enviadas = {c for c in alertas_enviadas
+                                    if registro.estado_abierto(c)}
+                for tid in tids_frame:
+                    clave = ("sin_casco", tid)
+                    abierto = registro.segundos_abierto(clave, t_seg)
+                    if (abierto is not None and abierto >= args.alerta_seg
+                            and clave not in alertas_enviadas):
+                        alertas_enviadas.add(clave)
+                        cliente_if.enviar_sin_casco(
+                            f"Cámara: persona sin casco (track {tid}) en "
+                            "zona operativa",
+                            num_personas=1, snapshot=frame,
+                            duracion_seg=abierto,
+                        )
+                        registro.puntual(
+                            f"Observación enviada a incident-free "
+                            f"(track {tid}, {abierto:.0f} s sin casco)",
+                            categoria_poss="3a", tipo_acto="acto_inseguro",
+                            tracker_id=tid, t_seg=t_seg, frame_idx=frame_idx,
+                            datos={"integracion": "incident-free"},
+                        )
 
             ahora = time.time()
             fps_medido = 0.9 * fps_medido + 0.1 * (1.0 / max(ahora - t_proc, 1e-6))

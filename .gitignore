@@ -18,6 +18,7 @@ salida/
 # Configuración local de zonas/calibración (depende de cada cámara)
 zona.json
 calibracion.json
+camara.json
 
 # Sistema
 .DS_Store

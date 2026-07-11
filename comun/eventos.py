@@ -52,6 +52,8 @@ class RegistroEventos:
         self._contador = 0
         # Estados abiertos: clave -> (t_ingreso_seg, datos del ingreso)
         self._activos: dict = {}
+        # Totales de esta corrida (el jsonl acumula entre corridas)
+        self._conteo: dict = {}
 
     # ------------------------------------------------------------------ API
 
@@ -95,6 +97,15 @@ class RegistroEventos:
     def estado_abierto(self, clave):
         return clave in self._activos
 
+    def segundos_abierto(self, clave, t_seg):
+        """Segundos que lleva abierto un estado, o None si no está abierto."""
+        if clave not in self._activos or t_seg is None:
+            return None
+        t_ingreso, _ = self._activos[clave]
+        if t_ingreso is None:
+            return None
+        return t_seg - t_ingreso
+
     def cerrar(self, t_seg=None):
         """Cierra los estados que quedaron abiertos (fin del video / tecla q)."""
         for clave in list(self._activos):
@@ -102,14 +113,8 @@ class RegistroEventos:
         self._csv_fh.close()
 
     def resumen(self):
-        """Totales por (tipo, categoria) leyendo el JSONL de esta corrida."""
-        conteo = {}
-        with open(self._ruta_jsonl, encoding="utf-8") as fh:
-            for linea in fh:
-                ev = json.loads(linea)
-                k = (ev["tipo"], ev["categoria_poss"] or "-")
-                conteo[k] = conteo.get(k, 0) + 1
-        return conteo
+        """Totales por (tipo, categoria) de los eventos de esta corrida."""
+        return dict(self._conteo)
 
     # ------------------------------------------------------------- interno
 
@@ -149,4 +154,6 @@ class RegistroEventos:
             fh.write(json.dumps(evento, ensure_ascii=False) + "\n")
         self._csv.writerow(evento)
         self._csv_fh.flush()
+        k = (tipo, categoria_poss or "-")
+        self._conteo[k] = self._conteo.get(k, 0) + 1
         return evento

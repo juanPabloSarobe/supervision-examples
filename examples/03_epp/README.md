@@ -42,6 +42,30 @@ sobre un video de obra (`--source video_obra.mp4`).
   en [Roboflow Universe](https://universe.roboflow.com/search?q=ppe+helmet)
   (algunos con clase `vest` para extender a chaleco → categoría 3h).
 
+## Integración con incident-free (`--incident-free`)
+
+Si la falta de casco se sostiene (default: **10 s**, configurable con
+`--alerta-seg`), el demo envía la observación al dashboard de
+[incident-free_systemic_learning](https://github.com/juanPabloSarobe/incident-free_systemic_learning)
+por la misma API que usa el bot de WhatsApp — la cámara se vuelve un
+observador más, con `canal: "camara"` para distinguirla en los KPIs:
+
+```bash
+# con el dashboard corriendo (docker compose up -d en incident-free):
+python main.py --incident-free                  # webcam + envío a los 10 s
+python main.py --incident-free --alerta-seg 5   # umbral más corto para ensayar
+```
+
+- La observación llega con folio (OBS-XXXX), categoría **3 (EPP)** sub-ítem
+  **a**, tipo `inseguro`, prioridad roja y el **snapshot anotado como foto de
+  evidencia**. Una observación por persona (track) por incumplimiento.
+- Los datos que la cámara no sabe (lugar, servicio/obra, severidad) salen de
+  `camara.json` (copiar de [`camara.example.json`](camara.example.json));
+  sin ese archivo se usan valores simulados de demo.
+- Si el dashboard no está corriendo, se loguea el error por consola y el demo
+  sigue: el evento igual queda en el registro local.
+- El envío corre en un hilo aparte: el video en vivo no se congela.
+
 ## Cómo funciona por dentro
 
 Corre **dos modelos por cuadro**: YOLOv8n para personas (con tracking, así el
