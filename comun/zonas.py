@@ -10,11 +10,7 @@ convención que zona.json del demo 02: sobrevive un cambio de resolución).
 import json
 from pathlib import Path
 
-import cv2
-import numpy as np
 import supervision as sv
-
-from .fuentes import desnormalizar_puntos, normalizar_puntos
 
 COLORES_TIPO = {
     "segura": sv.Color.GREEN,
