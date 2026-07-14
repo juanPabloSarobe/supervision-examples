@@ -135,13 +135,16 @@ def dibujar_fps(frame, fps_medido):
                 cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
 
 
-def dibujar_banner(frame, texto, color_bgr):
-    """Banner superior semitransparente (ALERTA / semáforo)."""
+def dibujar_banner(frame, texto, color_bgr, y_offset=0):
+    """Banner semitransparente (ALERTA / semáforo). `y_offset` apila varios
+    banners en el mismo cuadro (usado por demos con más de una zona en
+    alerta a la vez); con el default 0 se comporta igual que antes."""
     alto_banner = 44
+    y0, y1 = y_offset, y_offset + alto_banner
     overlay = frame.copy()
-    cv2.rectangle(overlay, (0, 0), (frame.shape[1], alto_banner), color_bgr, -1)
+    cv2.rectangle(overlay, (0, y0), (frame.shape[1], y1), color_bgr, -1)
     cv2.addWeighted(overlay, 0.65, frame, 0.35, 0, dst=frame)
-    cv2.putText(frame, texto, (12, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
+    cv2.putText(frame, texto, (12, y0 + 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
                 (255, 255, 255), 2, cv2.LINE_AA)
 
 
