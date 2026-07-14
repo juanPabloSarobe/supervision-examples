@@ -10,7 +10,10 @@ convención que zona.json del demo 02: sobrevive un cambio de resolución).
 import json
 from pathlib import Path
 
+import numpy as np
 import supervision as sv
+
+from .fuentes import desnormalizar_puntos
 
 COLORES_TIPO = {
     "segura": sv.Color.GREEN,
@@ -52,3 +55,22 @@ def cargar_zonas(path):
                 f"Zona {zona['nombre']!r}: necesita al menos 3 puntos, "
                 f"tiene {len(zona['puntos_norm'])}")
     return zonas
+
+
+def crear_polygon_zones(zonas, resolucion):
+    """Construye sv.PolygonZone + PolygonZoneAnnotator por cada zona.
+    Devuelve una lista nueva; no modifica los dicts de entrada."""
+    resultado = []
+    for zona in zonas:
+        poligono = desnormalizar_puntos(zona["puntos_norm"], resolucion)
+        zona_sv = sv.PolygonZone(polygon=poligono,
+                                 triggering_anchors=[sv.Position.BOTTOM_CENTER])
+        anotador = sv.PolygonZoneAnnotator(
+            zone=zona_sv, color=COLORES_TIPO[zona["tipo"]],
+            thickness=2, text_scale=0.7)
+        idx_top = int(np.argmin(poligono[:, 1]))
+        punto_etiqueta = (int(poligono[idx_top][0]),
+                          max(int(poligono[idx_top][1]) - 10, 15))
+        resultado.append({**zona, "zona_sv": zona_sv, "anotador": anotador,
+                          "punto_etiqueta": punto_etiqueta})
+    return resultado
