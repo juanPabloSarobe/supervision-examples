@@ -10,10 +10,11 @@ convención que zona.json del demo 02: sobrevive un cambio de resolución).
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 import supervision as sv
 
-from .fuentes import desnormalizar_puntos
+from .fuentes import desnormalizar_puntos, normalizar_puntos
 
 COLORES_TIPO = {
     "segura": sv.Color.GREEN,
@@ -74,3 +75,76 @@ def crear_polygon_zones(zonas, resolucion):
         resultado.append({**zona, "zona_sv": zona_sv, "anotador": anotador,
                           "punto_etiqueta": punto_etiqueta})
     return resultado
+
+
+def dibujar_poligono_interactivo(frame, titulo):
+    """Congela el cuadro y deja dibujar un polígono con el mouse.
+    click izquierdo = vértice, Enter confirma (mínimo 3 puntos), 'r' rehace."""
+    puntos = []
+
+    def click(evento, x, y, _flags, _param):
+        if evento == cv2.EVENT_LBUTTONDOWN:
+            puntos.append((x, y))
+
+    cv2.namedWindow(titulo)
+    cv2.setMouseCallback(titulo, click)
+    while True:
+        vista = frame.copy()
+        if len(puntos) > 1:
+            cv2.polylines(vista, [np.array(puntos)], False, (0, 0, 255), 2)
+        for p in puntos:
+            cv2.circle(vista, p, 5, (0, 0, 255), -1)
+        cv2.imshow(titulo, vista)
+        tecla = cv2.waitKey(30) & 0xFF
+        if tecla == ord("r"):
+            puntos.clear()
+        elif tecla in (13, 10) and len(puntos) >= 3:
+            break
+    cv2.destroyWindow(titulo)
+    return puntos
+
+
+def _pedir_tipo():
+    while True:
+        tipo = input(f"Tipo ({'/'.join(sorted(TIPOS_VALIDOS))}): ").strip().lower()
+        if tipo in TIPOS_VALIDOS:
+            return tipo
+        print(f"Tipo invalido: {tipo!r}. Opciones: {', '.join(sorted(TIPOS_VALIDOS))}")
+
+
+def definir_zonas_interactivo(frame):
+    """Loop: dibuja una zona, pide nombre y tipo, pregunta si sigue.
+    Exige al menos 1 zona antes de devolver."""
+    zonas = []
+    alto, ancho = frame.shape[:2]
+    while True:
+        n = len(zonas) + 1
+        puntos = dibujar_poligono_interactivo(
+            frame, f"Dibuja zona #{n} (click=vertice, Enter=confirmar, r=rehacer)")
+        nombre = input("Nombre de la zona: ").strip() or f"zona_{n}"
+        tipo = _pedir_tipo()
+        zonas.append({
+            "nombre": nombre,
+            "tipo": tipo,
+            "puntos_norm": normalizar_puntos(puntos, (ancho, alto)),
+        })
+        if input("¿Agregar otra zona? (s/n): ").strip().lower() != "s":
+            break
+    return zonas
+
+
+def obtener_zonas(args, cap, info):
+    """Resuelve la lista de zonas según los args: --zonas archivo tiene
+    prioridad; si no, --zonas-default o --sin-ventana usan el ejemplo fijo;
+    si no, dispara el dibujo interactivo y guarda el resultado."""
+    if args.zonas:
+        return cargar_zonas(args.zonas)
+    if args.zonas_default or args.sin_ventana:
+        return ZONAS_DEFAULT_NORM
+    ok, primer_frame = cap.read()
+    if not ok:
+        raise RuntimeError("No pude leer un cuadro para dibujar las zonas.")
+    zonas = definir_zonas_interactivo(primer_frame)
+    guardar_zonas("zonas.json", zonas, info.resolucion)
+    print(f"{len(zonas)} zona(s) guardadas en zonas.json — reutilizalas con --zonas zonas.json")
+    return zonas
