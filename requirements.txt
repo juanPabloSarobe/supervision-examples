@@ -11,6 +11,11 @@ ultralytics>=8.3
 opencv-python>=4.9
 # numpy 2.5 eliminó np.cross para vectores 2D y supervision <0.30 lo usa en LineZone
 numpy<2.5
+# Nota: comun/fuentes.py puede usar el paquete `trackers` (API nueva) si está
+# instalado, pero probamos e hizo el tracking inestable (IDs que se reasignan
+# seguido -> cuenta autos estacionados y cruces falsos de línea). Por ahora
+# nos quedamos con sv.ByteTrack clásico (deprecado en 0.28, se saca en 0.30 —
+# hay que revisar esto con tiempo antes de esa versión).
 
 # Descarga del modelo de EPP (Demo 03) desde Hugging Face
 huggingface_hub>=0.23
