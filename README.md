@@ -23,7 +23,7 @@ poligonales, líneas de conteo, anotadores y utilidades de video.
 | [01 — Conteo vehicular](examples/01_conteo_vehiculos/) | Registro de entrada/salida de vehículos con hora | 7 (neutro) | `LineZone` + tracking |
 | [02 — Zona prohibida](examples/02_zona_prohibida/) | Persona cerca de maquinaria / en zona de riesgo | 2b/2c | `PolygonZone` + zona dibujada con el mouse |
 | [03 — EPP: casco](examples/03_epp/) | Persona sin casco → semáforo rojo + evento | 3a | Modelo de PPE + asociación persona↔casco |
-| 04 — Velocidad vehicular | Exceso de velocidad en locación | 7a | `ViewTransformer` (*roadmap*) |
+| [04 — Zonas múltiples](examples/04_zonas_multiples/) | Persona en zona segura / prohibida (geocercas simultáneas) | 2c (prohibida) | `PolygonZone` × N + tipificación segura/prohibida |
 
 ### Arranque rápido
 
@@ -156,7 +156,7 @@ el [README del demo 03](examples/03_epp/README.md#integración-con-incident-free
 
 ## Roadmap
 
-- Demo 04: velocidad vehicular con calibración de perspectiva.
+- Demo 05: velocidad vehicular con calibración de perspectiva.
 - Patentes + OCR (registro de qué vehículo, no solo cuántos).
 - Maquinaria trabajando vs. detenida (análisis de movimiento).
 - Lectura de instrumentos analógicos.
