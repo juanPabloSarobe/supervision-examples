@@ -17,3 +17,6 @@ huggingface_hub>=0.23
 
 # Envío de observaciones al dashboard incident-free (Demo 03 --incident-free)
 requests>=2.31
+
+# Tests (desarrollo)
+pytest>=8

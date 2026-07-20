@@ -4,6 +4,8 @@ Envía observaciones al mismo endpoint que usa el bot de WhatsApp
 (``POST /api/bot/persist`` del dashboard), con ``canal: "camara"`` para que
 en los KPIs se distinga qué reportó una persona y qué reportó una cámara.
 El snapshot anotado viaja en base64 y queda como foto de evidencia.
+Sirve para cualquier observación de cámara (falta de casco del demo 03,
+zona prohibida del demo 02) vía ``enviar_observacion``.
 
 Los datos que la cámara no puede saber (lugar, servicio_obra, personal,
 severidad) salen de un ``camara.json`` opcional junto al demo; sin archivo
@@ -59,18 +61,50 @@ class ClienteIncidentFree:
         print(f"[incident-free] destino: {self.config['api_url']} "
               f"(cámara {self.config['camara_id']})")
 
-    def enviar_sin_casco(self, descripcion, *, num_personas=1, snapshot=None,
-                         duracion_seg=None, en_hilo=True):
-        """Arma y envía la observación de falta de casco (categoría 3, EPP).
+    def enviar_observacion(self, descripcion, *, categoria, subitem,
+                           num_personas=1, snapshot=None, duracion_seg=None,
+                           acciones_correctivas=None, fuente=None,
+                           en_hilo=True):
+        """Arma y envía una observación genérica de cámara.
 
-        ``snapshot`` es el cuadro anotado (BGR); viaja como foto de evidencia.
-        Con ``en_hilo`` el POST no bloquea el loop de video; el resultado
+        ``categoria``/``subitem`` son los de la tarjeta POSS (ej.: 3/"a" =
+        EPP cabeza, 2/"c" = atrapado dentro/sobre/entre). ``snapshot`` es
+        el cuadro anotado (BGR); viaja como foto de evidencia. Con
+        ``en_hilo`` el POST no bloquea el loop de video; el resultado
         (folio o error) se informa por consola cuando llega.
         """
+        payload = self._armar_payload(
+            descripcion, categoria=categoria, subitem=subitem,
+            num_personas=num_personas, snapshot=snapshot,
+            duracion_seg=duracion_seg,
+            acciones_correctivas=acciones_correctivas, fuente=fuente,
+        )
+        if en_hilo:
+            threading.Thread(target=self._post, args=(payload,),
+                             daemon=True).start()
+            return None
+        return self._post(payload)
+
+    def enviar_sin_casco(self, descripcion, *, num_personas=1, snapshot=None,
+                         duracion_seg=None, en_hilo=True):
+        """Wrapper de compatibilidad del demo 03 (categoría 3a, EPP cabeza)."""
+        return self.enviar_observacion(
+            descripcion, categoria=3, subitem="a",
+            num_personas=num_personas, snapshot=snapshot,
+            duracion_seg=duracion_seg,
+            fuente="supervision-examples/03_epp", en_hilo=en_hilo,
+        )
+
+    def _armar_payload(self, descripcion, *, categoria, subitem,
+                       num_personas, snapshot, duracion_seg,
+                       acciones_correctivas, fuente):
         severidad = int(self.config["severidad"])
         detalle = descripcion
         if duracion_seg is not None:
             detalle += f" — incumplimiento sostenido {duracion_seg:.0f} s"
+        if acciones_correctivas is None:
+            acciones_correctivas = ("Alerta automática del sistema de "
+                                    "visión; aviso al supervisor de turno")
         payload = {
             "reporter_hash": self.reporter_hash,
             "observacion": {
@@ -80,16 +114,15 @@ class ClienteIncidentFree:
                 "servicio_obra": self.config["servicio_obra"],
                 "fecha_obs": datetime.now().strftime("%Y-%m-%d %H:%M"),
                 "tipo": "inseguro",
-                "categoria": 3,          # EPP
-                "subitem": "a",          # cabeza
+                "categoria": int(categoria),
+                "subitem": subitem,
                 "personal": self.config["personal"],
                 "num_personas": int(num_personas),
                 "severidad": severidad,
                 "prioridad": PRIORIDAD_POR_SEVERIDAD[severidad],
-                "acciones_correctivas": "Alerta automática del sistema de "
-                                        "visión; aviso al supervisor de turno",
+                "acciones_correctivas": acciones_correctivas,
                 "raw_llm_json": json.dumps({
-                    "fuente": "supervision-examples/03_epp",
+                    "fuente": fuente,
                     "camara_id": self.config["camara_id"],
                     "duracion_seg": duracion_seg,
                 }),
@@ -102,12 +135,7 @@ class ClienteIncidentFree:
                 payload["foto_base64"] = base64.b64encode(jpg).decode("ascii")
                 payload["foto_mime"] = "image/jpeg"
                 payload["observacion"]["origen"] = "foto"
-
-        if en_hilo:
-            threading.Thread(target=self._post, args=(payload,),
-                             daemon=True).start()
-            return None
-        return self._post(payload)
+        return payload
 
     def _post(self, payload):
         try:
