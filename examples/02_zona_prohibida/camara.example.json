@@ -1,0 +1,10 @@
+{
+  "api_url": "http://localhost:3000/api/bot/persist",
+  "camara_id": "cam-zona-01",
+  "secreto": "cambiar-por-un-secreto-largo",
+  "lugar": "Radio de giro retroexcavadora — Pileta API",
+  "servicio_obra": "Perforación Pozo A",
+  "personal": "propio",
+  "severidad": 3,
+  "timeout_seg": 5
+}

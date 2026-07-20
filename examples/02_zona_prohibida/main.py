@@ -9,6 +9,7 @@ Uso típico:
     python main.py                          # webcam: dibujás la zona con el mouse
     python main.py --zona zona.json         # reutiliza una zona ya dibujada
     python main.py --source demo --zona-default --sin-ventana   # headless
+    python main.py --incident-free          # observación al dashboard a los 5 s
 
 Dibujo de zona: click izquierdo agrega vértices, Enter confirma (mínimo 3),
 'r' rehace. La zona se guarda en zona.json en coordenadas normalizadas 0-1,
@@ -48,6 +49,15 @@ def parsear_args():
     parser.add_argument("--confirmar-frames", type=int, default=5,
                         help="cuadros seguidos para confirmar ingreso/egreso "
                              "(histéresis, default: 5)")
+    parser.add_argument("--incident-free", action="store_true",
+                        help="envía la observación al dashboard incident-free "
+                             "cuando la permanencia en zona se sostiene")
+    parser.add_argument("--alerta-seg", type=float, default=5.0,
+                        help="segundos sostenidos en zona para enviar la "
+                             "observación a incident-free (default: 5)")
+    parser.add_argument("--config-camara", default="camara.json",
+                        help="config de la integración (lugar, obra, URL); "
+                             "sin el archivo se usan datos simulados")
     parser.add_argument("--modelo", default="yolov8n.pt")
     return parser.parse_args()
 
@@ -107,6 +117,11 @@ def main():
     cap, info = abrir_fuente(args.source, asset_demo=VideoAssets.PEOPLE_WALKING)
     print(f"Fuente: {info.descripcion} ({info.ancho}x{info.alto} @ {info.fps:.0f} FPS)")
 
+    cliente_if = None
+    if args.incident_free:
+        from comun.incident_free import ClienteIncidentFree
+        cliente_if = ClienteIncidentFree(args.config_camara)
+
     poligono = obtener_poligono(args, cap, info)
     zona = sv.PolygonZone(polygon=poligono,
                           triggering_anchors=[sv.Position.BOTTOM_CENTER])
@@ -120,6 +135,7 @@ def main():
     # Histéresis por track: evita que un parpadeo de detección al borde de la
     # zona genere ráfagas de ingresos/egresos falsos.
     frames_dentro, frames_fuera = {}, {}
+    alertas_enviadas = set()  # claves ya reportadas a incident-free
     sink = crear_sink(info) if args.grabar else None
     t_proc = time.time()
     fps_medido = 0.0
@@ -182,6 +198,33 @@ def main():
             if adentro_confirmados:
                 dibujar_banner(frame, f"ALERTA: {adentro_confirmados} persona(s) "
                                       "en zona de riesgo", (0, 0, 200))
+
+            if cliente_if:
+                # estados cerrados: el mismo track puede reincidir y volver
+                # a generar una observación nueva
+                alertas_enviadas = {c for c in alertas_enviadas
+                                    if registro.estado_abierto(c)}
+                for tid in tids_frame:
+                    clave = (args.nombre_zona, tid)
+                    abierto = registro.segundos_abierto(clave, t_seg)
+                    if (abierto is not None and abierto >= args.alerta_seg
+                            and clave not in alertas_enviadas):
+                        alertas_enviadas.add(clave)
+                        cliente_if.enviar_observacion(
+                            f"Cámara: persona (track {tid}) en zona "
+                            f"prohibida '{args.nombre_zona}'",
+                            categoria=2, subitem="c",
+                            num_personas=1, snapshot=frame,
+                            duracion_seg=abierto,
+                            fuente="supervision-examples/02_zona_prohibida",
+                        )
+                        registro.puntual(
+                            f"Observación enviada a incident-free "
+                            f"(track {tid}, {abierto:.0f} s en zona)",
+                            categoria_poss="2c", tipo_acto="acto_inseguro",
+                            tracker_id=tid, t_seg=t_seg, frame_idx=frame_idx,
+                            datos={"integracion": "incident-free"},
+                        )
 
             ahora = time.time()
             fps_medido = 0.9 * fps_medido + 0.1 * (1.0 / max(ahora - t_proc, 1e-6))
