@@ -43,6 +43,10 @@ Convención de `--source` en todos los demos: `0` webcam integrada, `1` webcam
 USB, `rtsp://...` cámara IP, ruta de archivo, o `demo` (video de muestra).
 Flags comunes: `--grabar`, `--sin-ventana` (headless), `--max-frames`.
 
+¿Sin webcam ni pantalla (servidor, CI, sesión remota de Claude Code)?
+`python verificar_contrato.py` valida el contrato de eventos sin descargar
+nada; la guía completa está en [docs/trabajo-remoto.md](docs/trabajo-remoto.md).
+
 ## Guion de showcase sugerido
 
 Orden: **01 → 02 → 03** (de lo más simple a lo más impactante).
